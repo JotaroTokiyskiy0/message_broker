@@ -1,0 +1,23 @@
+# Binaries
+bin/
+*.exe
+*.out
+
+# Go
+vendor/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+*.env
+
+# Build artifacts
+bin/

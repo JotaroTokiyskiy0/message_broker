@@ -1,0 +1,21 @@
+version: "3.9"
+
+services:
+  broker:
+    build: .
+    container_name: message-broker
+    ports:
+      - "50051:50051"
+      - "8080:8080"
+    volumes:
+      - broker-data:/app/data
+    command: ["/app/broker", "-wal", "/app/data/broker.wal", "-grpc", ":50051", "-http", ":8080"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  broker-data:
