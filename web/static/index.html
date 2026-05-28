@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Message Broker — Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #6366f1;
+      --accent2: #22d3ee;
+      --green: #4ade80;
+      --yellow: #facc15;
+      --red: #f87171;
+      --text: #e2e8f0;
+      --muted: #64748b;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    header .logo {
+      width: 36px; height: 36px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    header h1 { font-size: 20px; font-weight: 600; }
+    header .status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+    header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+    .card .value { font-size: 28px; font-weight: 700; }
+    .card .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .card.accent .value { color: var(--accent); }
+    .card.green .value  { color: var(--green); }
+    .card.cyan .value   { color: var(--accent2); }
+    .card.yellow .value { color: var(--yellow); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .section-title {
+      font-size: 14px; font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th {
+      text-align: left;
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 12px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-green  { background: rgba(74,222,128,.15); color: var(--green); }
+    .badge-yellow { background: rgba(250,204,21,.15); color: var(--yellow); }
+    .badge-red    { background: rgba(248,113,113,.15); color: var(--red); }
+    .badge-cyan   { background: rgba(34,211,238,.15); color: var(--accent2); }
+
+    .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
+
+    .uptime-bar {
+      background: var(--border);
+      border-radius: 4px;
+      height: 6px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .uptime-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 4px;
+      width: 0%;
+      transition: width .5s ease;
+    }
+
+    footer {
+      margin-top: 32px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 900px) {
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡</div>
+  <div>
+    <h1>Message Broker</h1>
+  </div>
+  <div class="status">
+    <div class="dot" id="statusDot"></div>
+    <span id="statusText">Подключение...</span>
+  </div>
+</header>
+
+<!-- Метрики -->
+<div class="grid-4" id="metricsGrid">
+  <div class="card accent">
+    <div class="label">Опубликовано</div>
+    <div class="value" id="mPublished">—</div>
+    <div class="sub">всего сообщений</div>
+  </div>
+  <div class="card green">
+    <div class="label">Подтверждено (ACK)</div>
+    <div class="value" id="mAcked">—</div>
+    <div class="sub">успешных доставок</div>
+  </div>
+  <div class="card cyan">
+    <div class="label">Пропускная способность</div>
+    <div class="value" id="mThroughput">—</div>
+    <div class="sub">сообщений / сек</div>
+  </div>
+  <div class="card yellow">
+    <div class="label">Соединений</div>
+    <div class="value" id="mConnections">—</div>
+    <div class="sub">активных клиентов</div>
+  </div>
+</div>
+
+<!-- Время работы -->
+<div class="card" style="margin-bottom:24px;">
+  <div class="label">Время работы</div>
+  <div class="value" id="mUptime" style="font-size:18px;">—</div>
+  <div class="uptime-bar"><div class="uptime-bar-fill" id="uptimeBar"></div></div>
+</div>
+
+<!-- Очереди и топики -->
+<div class="grid-2">
+  <div class="card">
+    <div class="section-title">Очереди</div>
+    <div id="queuesBody"></div>
+  </div>
+  <div class="card">
+    <div class="section-title">Топики</div>
+    <div id="topicsBody"></div>
+  </div>
+</div>
+
+<footer>
+  Автообновление каждые 2 сек &nbsp;·&nbsp; Message Broker v1.0 &nbsp;·&nbsp; gRPC :50051 &nbsp;·&nbsp; HTTP :8080
+</footer>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  function fmtUptime(sec) {
+    if (sec < 60) return `${Math.floor(sec)}с`;
+    if (sec < 3600) return `${Math.floor(sec/60)}м ${Math.floor(sec%60)}с`;
+    const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60);
+    return `${h}ч ${m}м`;
+  }
+
+  function renderQueues(data) {
+    if (!data || data.length === 0) {
+      $('queuesBody').innerHTML = '<div class="empty">Нет очередей</div>';
+      return;
+    }
+    let html = '<table><thead><tr><th>Имя</th><th>Pending</th><th>Unacked</th><th>Consumers</th></tr></thead><tbody>';
+    for (const q of data) {
+      const pb = q.Pending > 0 ? 'badge-yellow' : 'badge-green';
+      const ub = q.Unacked > 0 ? 'badge-red'    : 'badge-green';
+      const cb = q.Consumers > 0 ? 'badge-cyan'  : 'badge-yellow';
+      html += `<tr>
+        <td><strong>${q.Name}</strong></td>
+        <td><span class="badge ${pb}">${q.Pending}</span></td>
+        <td><span class="badge ${ub}">${q.Unacked}</span></td>
+        <td><span class="badge ${cb}">${q.Consumers}</span></td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    $('queuesBody').innerHTML = html;
+  }
+
+  function renderTopics(data) {
+    if (!data || data.length === 0) {
+      $('topicsBody').innerHTML = '<div class="empty">Нет топиков</div>';
+      return;
+    }
+    let html = '<table><thead><tr><th>Имя</th><th>Подписчики</th></tr></thead><tbody>';
+    for (const t of data) {
+      const sb = t.Subscribers > 0 ? 'badge-cyan' : 'badge-yellow';
+      html += `<tr>
+        <td><strong>${t.Name}</strong></td>
+        <td><span class="badge ${sb}">${t.Subscribers}</span></td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    $('topicsBody').innerHTML = html;
+  }
+
+  async function refresh() {
+    try {
+      const [metrics, queues, topics] = await Promise.all([
+        fetch('/metrics').then(r => r.json()),
+        fetch('/queues').then(r => r.json()),
+        fetch('/topics').then(r => r.json()),
+      ]);
+
+      $('mPublished').textContent   = metrics.total_published ?? 0;
+      $('mAcked').textContent       = metrics.total_acked ?? 0;
+      $('mThroughput').textContent  = (metrics.throughput_per_sec ?? 0).toFixed(2);
+      $('mConnections').textContent = metrics.active_connections ?? 0;
+
+      const upSec = metrics.uptime_seconds ?? 0;
+      $('mUptime').textContent = fmtUptime(upSec);
+      // Bar: растёт до 100% за первый час
+      $('uptimeBar').style.width = Math.min(100, upSec / 36).toFixed(1) + '%';
+
+      renderQueues(queues);
+      renderTopics(topics);
+
+      $('statusDot').style.background = 'var(--green)';
+      $('statusText').textContent = 'Подключено';
+    } catch {
+      $('statusDot').style.background = 'var(--red)';
+      $('statusText').textContent = 'Нет соединения';
+    }
+  }
+
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+
+</body>
+</html>
