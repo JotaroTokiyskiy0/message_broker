@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package broker.v1;
+
+option go_package = "github.com/pavel-polunin/message-broker/proto/gen;brokerpb";
+
+service MessageBrokerService {
+  rpc CreateQueue    (CreateQueueRequest)    returns (CreateQueueResponse);
+  rpc CreateTopic    (CreateTopicRequest)    returns (CreateTopicResponse);
+  rpc Publish        (PublishRequest)        returns (PublishResponse);
+  rpc Subscribe      (SubscribeRequest)      returns (stream DeliveredMessage);
+  rpc Acknowledge    (AckRequest)            returns (AckResponse);
+  rpc ListQueues     (ListQueuesRequest)     returns (ListQueuesResponse);
+  rpc GetStats       (GetStatsRequest)       returns (GetStatsResponse);
+}
+
+// --- Queue ---
+
+message CreateQueueRequest {
+  string name = 1;
+}
+
+message CreateQueueResponse {
+  string queue_id = 1;
+}
+
+// --- Topic ---
+
+message CreateTopicRequest {
+  string name = 1;
+}
+
+message CreateTopicResponse {
+  string topic_id = 1;
+}
+
+// --- Publish ---
+
+enum DestinationType {
+  DESTINATION_TYPE_UNSPECIFIED = 0;
+  DESTINATION_TYPE_QUEUE       = 1;
+  DESTINATION_TYPE_TOPIC       = 2;
+}
+
+message PublishRequest {
+  string          destination      = 1;
+  DestinationType destination_type = 2;
+  bytes           payload          = 3;
+  map<string, string> headers      = 4;
+}
+
+message PublishResponse {
+  string message_id = 1;
+}
+
+// --- Subscribe ---
+
+message SubscribeRequest {
+  string destination      = 1;
+  DestinationType destination_type = 2;
+  string consumer_group   = 3; // для round-robin в очередях
+}
+
+message DeliveredMessage {
+  string message_id   = 1;
+  string destination  = 2;
+  bytes  payload      = 3;
+  map<string, string> headers = 4;
+  int64  published_at = 5; // Unix timestamp (нс)
+  int32  delivery_attempt = 6;
+}
+
+// --- ACK ---
+
+message AckRequest {
+  string message_id = 1;
+  string consumer_id = 2;
+}
+
+message AckResponse {
+  bool ok = 1;
+}
+
+// --- List ---
+
+message ListQueuesRequest {}
+
+message QueueInfo {
+  string name          = 1;
+  int64  pending       = 2; // сообщений ожидает доставки
+  int64  unacked       = 3; // доставлено, ACK не получен
+  int32  consumers     = 4;
+}
+
+message ListQueuesResponse {
+  repeated QueueInfo queues = 1;
+}
+
+// --- Stats ---
+
+message GetStatsRequest {}
+
+message GetStatsResponse {
+  int64 total_published   = 1;
+  int64 total_delivered   = 2;
+  int64 total_acked       = 3;
+  double throughput_per_sec = 4;
+  int32 active_connections = 5;
+}
